@@ -6,7 +6,7 @@
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 import yaml
 
@@ -27,6 +27,7 @@ class BoardProfile:
     pyocd_target: str = ""
     blhost_port: str = "/dev/ttyUSB0"
     blhost_cmds: List[str] = field(default_factory=list)
+    flash_plan: Dict[str, Dict[str, Any]] = field(default_factory=dict)
 
 
 def _load_profiles_file(path: Path) -> List[BoardProfile]:

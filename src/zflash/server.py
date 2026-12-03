@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from urllib.parse import parse_qs, urlparse
 
-from zflash.manifest import MANIFEST_NAME, BundleManifest
+from zflash.manifest import MANIFEST_NAME, BundleManifest, bundle_image_path
 
 _SAFE_ID = re.compile(r"^[A-Za-z0-9._-]+$")
 _INDEX = """<!doctype html><meta charset=utf-8><title>zflash builds</title>
@@ -90,10 +90,7 @@ class _Handler(BaseHTTPRequestHandler):
         qs = parse_qs(parsed.query)
 
         if parsed.path == "/api/bundles":
-            bundles = [
-                json.loads(e["manifest"].to_json())
-                for e in _all_bundles(self.roots)
-            ]
+            bundles = [json.loads(e["manifest"].to_json()) for e in _all_bundles(self.roots)]
             return self._json({"bundles": bundles})
 
         if parsed.path == "/api/manifest":
@@ -103,9 +100,7 @@ class _Handler(BaseHTTPRequestHandler):
             return self._json(json.loads(_load_manifest(bdir).to_json()))
 
         if parsed.path == "/api/bundle":
-            return self._download(
-                qs.get("build", [""])[0], qs.get("file", [""])[0]
-            )
+            return self._download(qs.get("build", [""])[0], qs.get("file", [""])[0])
 
         if parsed.path in ("/", "/index.html"):
             return self._index()
@@ -113,7 +108,7 @@ class _Handler(BaseHTTPRequestHandler):
         self._json({"error": "not found"}, 404)
 
     def _download(self, build_id: str, filename: str):
-        if Path(filename).name != filename or filename == MANIFEST_NAME:
+        if filename == MANIFEST_NAME:
             return self._json({"error": "bad filename"}, 400)
         bdir = self._resolve(build_id)
         if bdir is None:
@@ -122,7 +117,10 @@ class _Handler(BaseHTTPRequestHandler):
         allowed = {img.file for img in manifest.images} if manifest else set()
         if filename not in allowed:
             return self._json({"error": "not declared in manifest"}, 403)
-        path = bdir / filename
+        try:
+            path = bundle_image_path(bdir, filename)
+        except ValueError:
+            return self._json({"error": "bad filename"}, 400)
         if not path.is_file():
             return self._json({"error": "not found"}, 404)
         body = path.read_bytes()

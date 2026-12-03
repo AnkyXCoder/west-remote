@@ -38,6 +38,19 @@ def test_manifest_rejects_bad_schema():
         BundleManifest.from_json(json.dumps({"schema": 99}))
 
 
+def test_v1_manifest_remains_supported():
+    data = {
+        "schema": 1,
+        "build_id": "legacy-1",
+        "name": "legacy",
+        "images": [{"file": "zephyr.hex", "sha256": "0" * 64, "size": 1}],
+    }
+    manifest = BundleManifest.from_json(json.dumps(data))
+    assert manifest.schema == 1
+    assert manifest.images[0].id == "zephyr.hex"
+    assert not manifest.multi_image
+
+
 def test_verify_file(tmp_path):
     f = tmp_path / "a.bin"
     f.write_bytes(b"hello")

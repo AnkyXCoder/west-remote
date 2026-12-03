@@ -93,9 +93,7 @@ class JlinkRunner:
             print(f"[dry-run] script:\n{script}")
             return 0
 
-        with tempfile.NamedTemporaryFile(
-            "w", suffix=".jlink", delete=False
-        ) as f:
+        with tempfile.NamedTemporaryFile("w", suffix=".jlink", delete=False) as f:
             f.write(script)
             script_path = f.name
 

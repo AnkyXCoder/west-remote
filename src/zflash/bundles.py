@@ -16,12 +16,23 @@ from pathlib import Path
 from typing import List, Optional
 
 from zflash.config import Config
-from zflash.manifest import MANIFEST_NAME, BundleManifest, verify_file
+from zflash.manifest import (
+    MANIFEST_NAME,
+    BundleManifest,
+    bundle_image_path,
+    verify_file,
+)
 from zflash import session
 
 
 class BundleError(RuntimeError):
     pass
+
+
+def _validate_filename(filename: str) -> None:
+    relative = Path(filename)
+    if not filename or relative.is_absolute() or ".." in relative.parts:
+        raise BundleError(f"unsafe filename '{filename}'")
 
 
 class _Base:
@@ -45,7 +56,7 @@ class _SshBundles(_Base):
     def list_bundles(self) -> List[BundleManifest]:
         root = shlex.quote(self._root())
         remote = (
-            f'for f in {root}/*/{MANIFEST_NAME}; do '
+            f"for f in {root}/*/{MANIFEST_NAME}; do "
             f'echo "@@@$(basename $(dirname "$f"))"; cat "$f"; done 2>/dev/null'
         )
         out = subprocess.run(
@@ -91,8 +102,7 @@ class _SshBundles(_Base):
         return self._parse(build_id, out.stdout)
 
     def download_file(self, build_id: str, filename: str, dest: Path) -> None:
-        if Path(filename).name != filename:
-            raise BundleError(f"unsafe filename '{filename}'")
+        _validate_filename(filename)
         remote = f"cat {shlex.quote(f'{self._root()}/{build_id}/{filename}')}"
         with open(dest, "wb") as f:
             rc = subprocess.run(session.ssh_argv(self.cfg, remote), stdout=f).returncode
@@ -119,16 +129,11 @@ class _HttpBundles(_Base):
         return out
 
     def read_manifest(self, build_id: str) -> BundleManifest:
-        return BundleManifest.from_json(
-            self._get("/api/manifest", {"build": build_id}).decode()
-        )
+        return BundleManifest.from_json(self._get("/api/manifest", {"build": build_id}).decode())
 
     def download_file(self, build_id: str, filename: str, dest: Path) -> None:
-        if Path(filename).name != filename:
-            raise BundleError(f"unsafe filename '{filename}'")
-        dest.write_bytes(
-            self._get("/api/bundle", {"build": build_id, "file": filename})
-        )
+        _validate_filename(filename)
+        dest.write_bytes(self._get("/api/bundle", {"build": build_id, "file": filename}))
 
 
 def _store(cfg: Config) -> _Base:
@@ -151,7 +156,7 @@ def fetch_bundle(cfg: Config, build_id: str, *, force: bool = False) -> Path:
     final = _cache_root(cfg) / build_id
     if final.is_dir() and not force:
         manifest = store.read_manifest(build_id)
-        if all(verify_file(final / img.file, img) for img in manifest.images):
+        if all(verify_file(bundle_image_path(final, img.file), img) for img in manifest.images):
             return final
 
     manifest = store.read_manifest(build_id)
@@ -167,12 +172,12 @@ def fetch_bundle(cfg: Config, build_id: str, *, force: bool = False) -> Path:
 
     try:
         for img in manifest.images:
-            store.download_file(build_id, img.file, staging / img.file)
+            destination = bundle_image_path(staging, img.file)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            store.download_file(build_id, img.file, destination)
         for img in manifest.images:
-            if not verify_file(staging / img.file, img):
-                raise BundleError(
-                    f"checksum mismatch for '{img.file}' in bundle '{build_id}'"
-                )
+            if not verify_file(bundle_image_path(staging, img.file), img):
+                raise BundleError(f"checksum mismatch for '{img.file}' in bundle '{build_id}'")
         (staging / MANIFEST_NAME).write_text(manifest.to_json())
         if final.exists():
             import shutil
@@ -204,9 +209,6 @@ def find_bundle(cfg: Config, selector: Optional[str]) -> BundleManifest:
         return matches[0]
     if len(matches) > 1:
         raise BundleError(
-            "ambiguous bundle '"
-            + selector
-            + "': "
-            + ", ".join(b.build_id for b in matches[:8])
+            "ambiguous bundle '" + selector + "': " + ", ".join(b.build_id for b in matches[:8])
         )
     raise BundleError(f"no bundle matching '{selector}'")

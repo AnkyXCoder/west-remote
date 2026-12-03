@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zephyr-remote-flash"
-version = "0.1.0"
-description = "Fetch Zephyr binaries from a remote server machine and flash a locally attached devkit"
+version = "0.2.0"
+description = "Build Zephyr locally or remotely and deploy verified binaries to local or server-attached devkits"
 readme = "README.md"
 license = {file = "LICENSE"}
 authors = [

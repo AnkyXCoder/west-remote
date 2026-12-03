@@ -52,6 +52,16 @@ boards:
       - "-t 60000 flash-erase-region 0x08020000 0x7E0000"
       - "-t 60000 write-memory 0x08020000 {artifact}"
 
+  - name: zcore_ra8p1_dual
+    description: eInfochips ZCore RA8P1 dual-core flash plan (cm85/cm33 image IDs)
+    runner: jlink
+    artifact: zephyr.hex
+    flash_plan:
+      cm85:
+        profile: zcore_ra8p1_cm85
+      cm33:
+        profile: zcore_ra8p1_cm33
+
   - name: generic_jlink
     description: Generic J-Link target (set jlink_device in your board file)
     runner: jlink

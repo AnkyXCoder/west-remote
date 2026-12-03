@@ -9,21 +9,17 @@ from zflash.cli import _filter, _pick
 from zflash.artifact import Artifact
 
 
-def test_pick_rejects_out_of_range():
+def test_pick_rejects_out_of_range(monkeypatch):
     arts = [Artifact(name=f"a{i}", remote_dir="d", filename="f.hex") for i in range(3)]
     # simulate user entering 0 and 99 via monkeypatched input
-    import builtins
-
     for bad in ("0", "99", "-1", "x"):
-        builtins.input = lambda *a, **k: bad
+        monkeypatch.setattr("builtins.input", lambda *a, **k: bad)
         assert _pick(arts) is None
 
 
 def test_pick_valid_selection(monkeypatch):
     arts = [Artifact(name=f"a{i}", remote_dir="d", filename="f.hex") for i in range(3)]
-    import builtins
-
-    builtins.input = lambda *a, **k: "2"
+    monkeypatch.setattr("builtins.input", lambda *a, **k: "2")
     assert _pick(arts) == arts[1]
 
 

@@ -50,9 +50,7 @@ def test_fetch_bundle_http_roundtrip(tmp_path, monkeypatch):
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
     try:
-        cfg = Config(
-            server=ServerConfig(transport="http", http_url=f"http://127.0.0.1:{port}")
-        )
+        cfg = Config(server=ServerConfig(transport="http", http_url=f"http://127.0.0.1:{port}"))
         cfg.storage_dir = tmp_path / "cache"
         found = bundles.find_bundle(cfg, "gpio")
         dest = bundles.fetch_bundle(cfg, found.build_id)
@@ -78,9 +76,7 @@ def test_fetch_detects_corruption(tmp_path, monkeypatch):
             pass
 
         def read_manifest(self, bid):
-            return BundleManifest.from_json(
-                (final / MANIFEST_NAME).read_text()
-            )
+            return BundleManifest.from_json((final / MANIFEST_NAME).read_text())
 
         def download_file(self, bid, filename, dest):
             dest.write_bytes((final / filename).read_bytes())
@@ -107,20 +103,14 @@ def test_server_rejects_undeclared_and_traversal(tmp_path):
         # undeclared file
         (final / "secret.txt").write_text("nope")
         with pytest.raises(urllib.error.HTTPError) as e:
-            urllib.request.urlopen(
-                f"{base}/api/bundle?build={bid}&file=secret.txt"
-            )
+            urllib.request.urlopen(f"{base}/api/bundle?build={bid}&file=secret.txt")
         assert e.value.code == 403
         # traversal in build id
         with pytest.raises(urllib.error.HTTPError) as e2:
-            urllib.request.urlopen(
-                f"{base}/api/bundle?build=..&file=x"
-            )
+            urllib.request.urlopen(f"{base}/api/bundle?build=..&file=x")
         assert e2.value.code in (400, 404)
         # declared file downloads fine
-        data = urllib.request.urlopen(
-            f"{base}/api/bundle?build={bid}&file=zephyr.hex"
-        ).read()
+        data = urllib.request.urlopen(f"{base}/api/bundle?build={bid}&file=zephyr.hex").read()
         assert data
     finally:
         server.shutdown()

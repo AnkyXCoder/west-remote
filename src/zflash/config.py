@@ -54,16 +54,24 @@ class Config:
     server: ServerConfig = field(default_factory=ServerConfig)
     flash: FlashConfig = field(default_factory=FlashConfig)
     console: ConsoleConfig = field(default_factory=ConsoleConfig)
-    # name -> remote application profile (workspace/app/build dirs etc.)
+    remote_console: ConsoleConfig = field(default_factory=ConsoleConfig)
+    # name -> application build/deployment profile
     applications: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     storage_dir: Path = field(default_factory=lambda: Path.home() / ".cache" / "zflash")
 
 
-def _merge(dataclass_obj, data: Dict[str, Any]) -> None:
-    """Shallow-merge a mapping into a dataclass instance, ignoring unknown keys."""
+def _merge(dataclass_obj, data: Dict[str, Any], path: str) -> None:
+    """Shallow-merge a mapping into a dataclass instance."""
+    if data is None:
+        return
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} must be a mapping")
     fields = set(dataclass_obj.__dataclass_fields__)
-    for key, value in (data or {}).items():
-        if key in fields and value is not None:
+    unknown = sorted(set(data) - fields)
+    if unknown:
+        raise ValueError(f"unknown {path} keys: {', '.join(unknown)}")
+    for key, value in data.items():
+        if value is not None:
             setattr(dataclass_obj, key, value)
 
 
@@ -71,7 +79,10 @@ def _load_yaml(path: Optional[Path]) -> Dict[str, Any]:
     if path is None or not path.is_file():
         return {}
     with open(path, "r", encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+        data = yaml.safe_load(f) or {}
+    if not isinstance(data, dict):
+        raise ValueError(f"configuration root must be a mapping: {path}")
+    return data
 
 
 def load_config(project_dir: Optional[Path] = None) -> Config:
@@ -79,9 +90,14 @@ def load_config(project_dir: Optional[Path] = None) -> Config:
     cfg = Config()
 
     for source in (_load_yaml(USER_CONFIG), _load_yaml(_find_project_file(project_dir))):
-        _merge(cfg.server, source.get("server"))
-        _merge(cfg.flash, source.get("flash"))
-        _merge(cfg.console, source.get("console"))
+        allowed = {"server", "flash", "console", "remote_console", "storage_dir", "applications"}
+        unknown = sorted(set(source) - allowed)
+        if unknown:
+            raise ValueError(f"unknown top-level config keys: {', '.join(unknown)}")
+        _merge(cfg.server, source.get("server"), "server")
+        _merge(cfg.flash, source.get("flash"), "flash")
+        _merge(cfg.console, source.get("console"), "console")
+        _merge(cfg.remote_console, source.get("remote_console"), "remote_console")
         if source.get("storage_dir"):
             cfg.storage_dir = Path(source["storage_dir"]).expanduser()
         if source.get("applications"):
@@ -98,7 +114,37 @@ def load_config(project_dir: Optional[Path] = None) -> Config:
         cfg.flash.board = env["ZFLASH_BOARD"]
 
     cfg.storage_dir = cfg.storage_dir.expanduser()
+    validate_config(cfg)
     return cfg
+
+
+def validate_config(cfg: Config) -> None:
+    if cfg.server.transport not in ("ssh", "http"):
+        raise ValueError("server.transport must be ssh or http")
+    for name, console in (("console", cfg.console), ("remote_console", cfg.remote_console)):
+        if not isinstance(console.baud, int) or console.baud <= 0:
+            raise ValueError(f"{name}.baud must be a positive integer")
+    if not isinstance(cfg.applications, dict):
+        raise ValueError("applications must be a mapping")
+    for name, app in cfg.applications.items():
+        if not isinstance(app, dict):
+            raise ValueError(f"application '{name}' must be a mapping")
+        for key in ("extra_args", "sync_exclude"):
+            if key in app and not isinstance(app[key], list):
+                raise ValueError(f"application '{name}' {key} must be a list")
+        local = app.get("local_build", {})
+        server = app.get("server_flash", {})
+        if not isinstance(local, dict) or not isinstance(server, dict):
+            raise ValueError(f"application '{name}' local_build/server_flash must be mappings")
+        if "extra_args" in local and not isinstance(local["extra_args"], list):
+            raise ValueError(f"application '{name}' local_build.extra_args must be a list")
+        if "image_map" in local and not isinstance(local["image_map"], dict):
+            raise ValueError(f"application '{name}' local_build.image_map must be a mapping")
+        location = server.get("monitor_location", "server")
+        if location not in ("server", "local"):
+            raise ValueError(f"application '{name}' monitor_location must be server or local")
+        if "console" in server and not isinstance(server["console"], dict):
+            raise ValueError(f"application '{name}' server_flash.console must be a mapping")
 
 
 def _find_project_file(project_dir: Optional[Path]) -> Optional[Path]:

@@ -21,12 +21,8 @@ class _Forwarder(WestCommand):
         super().__init__(name, help_text, description, accepts_unknown_args=True)
 
     def do_add_parser(self, parser_adder):
-        parser = parser_adder.add_parser(
-            self.name, help=self.help, description=self.description
-        )
-        parser.add_argument(
-            "args", nargs=argparse.REMAINDER, help="arguments passed through"
-        )
+        parser = parser_adder.add_parser(self.name, help=self.help, description=self.description)
+        parser.add_argument("args", nargs=argparse.REMAINDER, help="arguments passed through")
         return parser
 
     def do_run(self, args, unknown_args):
@@ -45,8 +41,9 @@ class RemoteCommand(_Forwarder):
         super().__init__(
             "remote",
             "build on a remote server machine and flash a local devkit",
-            "west remote connect|status|disconnect|setup|builds|fetch|flash|"
-            "monitor|doctor|build|publish|serve",
+            "west remote connect|status|disconnect|setup|apps|builds|info|verify|"
+            "fetch|flash|reflash|monitor|doctor|build|sync|deploy|test|"
+            "prepare-debug|prune|publish|install|serve",
         )
 
 

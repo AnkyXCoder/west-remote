@@ -41,9 +41,7 @@ class SshBackend:
             text=True,
         )
         if proc.returncode != 0:
-            raise RuntimeError(
-                f"ssh command failed ({proc.returncode}): {proc.stderr.strip()}"
-            )
+            raise RuntimeError(f"ssh command failed ({proc.returncode}): {proc.stderr.strip()}")
         return proc.stdout
 
     def list_artifacts(self) -> List[Artifact]:

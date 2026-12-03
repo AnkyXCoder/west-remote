@@ -33,9 +33,7 @@ class BlhostRunner:
         if self.cfg.confirm_erase:
             return True
         try:
-            answer = input(
-                "This sequence erases device memory. Type 'erase' to continue: "
-            ).strip()
+            answer = input("This sequence erases device memory. Type 'erase' to continue: ").strip()
         except (EOFError, KeyboardInterrupt):
             answer = ""
         return answer == "erase"

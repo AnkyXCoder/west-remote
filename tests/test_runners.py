@@ -8,9 +8,7 @@ from zflash.flash.pyocd import PyocdRunner
 
 
 def _profile(**kw):
-    return BoardProfile(
-        name="test", runner="jlink", jlink_device="R7KA8P1KF_CPU0", **kw
-    )
+    return BoardProfile(name="test", runner="jlink", jlink_device="R7KA8P1KF_CPU0", **kw)
 
 
 def test_jlink_dev_id_detection():
@@ -54,9 +52,7 @@ def test_pyocd_dry_run(capsys, tmp_path):
     art = tmp_path / "zephyr.hex"
     art.write_text("x")
     p = BoardProfile(name="p", runner="pyocd", pyocd_target="R7KA8P1KF")
-    rc = PyocdRunner(p, FlashConfig(pyocd_uid="remote:10.0.0.1:5555")).flash(
-        art, dry_run=True
-    )
+    rc = PyocdRunner(p, FlashConfig(pyocd_uid="remote:10.0.0.1:5555")).flash(art, dry_run=True)
     assert rc == 0
     out = capsys.readouterr().out
     assert "pyocd" in out and "-t R7KA8P1KF" in out
